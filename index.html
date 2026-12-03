@@ -15,9 +15,9 @@
   --g1:#ffffff; --g2:#fff1ea; --g3:#ffc2a8;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html{background:#2a0c10}
+html{background:#2a0c10;overflow-x:clip}
 body{font-family:"Inter Tight",system-ui,sans-serif;color:var(--fg);background:#2a0c10;
-  -webkit-font-smoothing:antialiased;overflow-x:hidden;transition:color .9s ease}
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;overflow-x:clip;transition:color .9s ease}
 a{color:inherit;text-decoration:none}
 button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 
@@ -30,6 +30,11 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .grain{position:fixed;inset:-50%;z-index:1;pointer-events:none;opacity:.07;animation:grain 1.2s steps(6) infinite}
 @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-4%,3%)}40%{transform:translate(3%,-5%)}60%{transform:translate(-6%,-2%)}80%{transform:translate(5%,4%)}100%{transform:translate(0,0)}}
 main,footer,nav{position:relative;z-index:2}
+/* lite mode: phones, low-end machines, or any device the frame governor finds struggling */
+.lite .grain{animation:none;inset:0}
+.lite .pill,.lite .btn.ghost,.lite .glass,.lite .play,.lite .eng-stats div{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.lite{--glass:rgba(40,12,16,.72)}
+.lite .intro-loader{filter:none}
 
 /* ---------- nav ---------- */
 nav.top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;
@@ -529,11 +534,48 @@ const BG_VIDEO = "";
   for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}
   g.putImageData(d,0,0);document.querySelector('.grain').style.backgroundImage=`url(${c.toDataURL()})`; }
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* ---------- performance tier ----------
+   lite = phones/tablets, <=4 cores, <=4 GB, or narrow screens.
+   A frame governor watches real frame times and steps quality down (never back up)
+   if the device can't hold a steady frame rate. */
+const PERF = (() => {
+  const coarse = matchMedia('(pointer:coarse)').matches;
+  const low = coarse || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || innerWidth < 900;
+  const P = { coarse, low, level: low ? 1 : 0, scale: low ? .7 : 1, subs: [] };
+  if (low) document.documentElement.classList.add('lite');
+  P.on = fn => P.subs.push(fn);
+  P.down = () => {
+    if (P.level >= 3) return;
+    P.level++; P.scale = [1, .7, .55, .45][P.level];
+    if (P.level >= 1) { P.low = true; document.documentElement.classList.add('lite'); }
+    P.subs.forEach(fn => fn());
+  };
+  // sample frame times; ignore the intro and hidden tabs
+  // a frame is "slow" only if it misses the display's own refresh (so 30 Hz power-saving caps don't count)
+  let last = 0, n = 0, buf = [], refresh = 1e9; const t0 = performance.now();
+  const tick = ms => {
+    const dt = ms - last; last = ms;
+    if (ms - t0 > 4500 && dt < 250 && !document.hidden) {
+      buf.push(dt);
+      if (buf.length >= 90) {
+        const sorted = [...buf].sort((a, b) => a - b);
+        refresh = Math.min(refresh, Math.max(6, sorted[Math.floor(sorted.length * .2)]));
+        const slow = buf.filter(d => d > refresh * 1.6).length;
+        if (slow > 30) P.down();
+        buf = [];
+      }
+    }
+    if (P.level < 3) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return P;
+})();
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 /* ---------- smooth scroll ---------- */
 let lenis = null;
-if (!reduce && window.Lenis) {
+if (!reduce && !PERF.coarse && window.Lenis) {
   lenis = new Lenis({ lerp: 0.085, smoothWheel: true });
   lenis.on('scroll', ScrollTrigger.update);
   gsap.ticker.add(t => lenis.raf(t * 1000));
@@ -605,13 +647,13 @@ const Scene = (() => {
   objs.push({ k: 'bridge', z: BZ });
   objs.push(card(-1, BZ + 2, BHW - 6)); objs.push(card(1, BZ + 3, BHW - 6));
   for (let i = 0; i < 75; i++) {
-    const high = R() < .2;
+    const high = R() < .2, lowSkip = i % 2 === 1;
     objs.push({ k: 'cloud', x: (R() - .5) * 420, y: high ? -(40 + R() * 90) : 22 + R() * 75,
-      z: 12 + R() * 760, w: 50 + R() * 140, a: .3 + R() * .35, v: (R() - .5) * 1.2, warm: R() });
+      z: 12 + R() * 760, w: 50 + R() * 140, a: .3 + R() * .35, v: (R() - .5) * 1.2, warm: R(), lowSkip });
   }
   for (let z = 50; z < 900; z += 50) objs.push({ k: 'mist', z, y: 14 + R() * 26, a: .10 + R() * .1 });
 
-  const dust = Array.from({ length: 70 }, () => ({ x: R(), y: R(), z: .2 + R() * .8, r: .5 + R() * 1.4, s: .2 + R() }));
+  const dust = Array.from({ length: 70 }, (_, i) => ({ x: R(), y: R(), z: .2 + R() * .8, r: .5 + R() * 1.4, s: .2 + R(), lowSkip: i % 5 > 1 }));
 
   /* ---------- sprites + rock texture ---------- */
   function puff(tint) {
@@ -636,16 +678,19 @@ const Scene = (() => {
     }
     for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(0,0,0,${.08 + r() * .14})`; g.fillRect(0, r() * 512, 256, 1 + r() * 3); }
   }
-  const pat = ctx.createPattern(tex, 'repeat');
+  const pat = ctx.createPattern(tex, 'repeat'), PM = new DOMMatrix();
+  const patAt = (k, x, y) => { PM.a = k; PM.d = k; PM.e = x; PM.f = y; pat.setTransform(PM); };
 
   const cam = { x: 0, y: 0, z: 0 };
+  // the film is soft and foggy, so it renders below screen resolution and the browser upscales it
   function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    DPR = Math.min(window.devicePixelRatio || 1, 1) * PERF.scale;
     W = innerWidth; H = innerHeight;
-    cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.imageSmoothingQuality = 'low';
     F0 = F = Math.min(H * .62, W * .8); HY = H * .5;
   }
-  resize(); addEventListener('resize', resize);
+  let rzT; resize(); addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(resize, 120); }); PERF.on(resize);
   const sx = (x, s) => W / 2 + (x - cam.x) * s, sy = (y, s) => HY + (y - cam.y) * s;
 
   function drawCard(c, P) {
@@ -666,9 +711,9 @@ const Scene = (() => {
     g.addColorStop(0, rgb(mix(P.rock, P.fog, fog))); g.addColorStop(1, rgb(mix(P.rockD, P.fog, Math.min(1, fog * 1.1))));
     ctx.fillStyle = g; ctx.fill();
     // weathered rock texture (vertical cracks + ledges), fades into the fog
-    if (fog < .85) {
+    if (fog < .85 && !PERF.low) {
       const k = s * .16;
-      pat.setTransform(new DOMMatrix([k, 0, 0, k, sx(c.tx * sd, s), sy(c.topY, s)]));
+      patAt(k, sx(c.tx * sd, s), sy(c.topY, s));
       ctx.globalAlpha = fade * (1 - fog) * .75; ctx.fillStyle = pat; ctx.fill(); ctx.globalAlpha = fade;
     }
     // warm rim light on the inner edge
@@ -703,8 +748,8 @@ const Scene = (() => {
     const g = ctx.createLinearGradient(0, sy(-30, s), 0, sy(60, s));
     g.addColorStop(0, rgb(rock)); g.addColorStop(1, rgb(mix(P.rockD, P.fog, fog)));
     ctx.fillStyle = g; ctx.fill('evenodd');
-    if (fog < .85) {
-      const k = s * .16; pat.setTransform(new DOMMatrix([k, 0, 0, k, sx(0, s), sy(-30, s)]));
+    if (fog < .85 && !PERF.low) {
+      const k = s * .16; patAt(k, sx(0, s), sy(-30, s));
       ctx.globalAlpha *= (1 - fog) * .7; ctx.fillStyle = pat; ctx.fill('evenodd'); ctx.globalAlpha = clamp((d - .5) / 5);
     }
     ctx.beginPath(); ctx.moveTo(sx(-BHW, s), sy(-24, s));
@@ -720,6 +765,7 @@ const Scene = (() => {
   }
 
   function drawCloud(c, P, t) {
+    if (PERF.low && c.lowSkip) return;
     const d = c.z - cam.z; if (d < 2) return;
     const s = F / d, w = c.w * s; if (w > W * 4) return;
     const h = w * .43, x = sx(c.x + Math.sin(t * .05 + c.z) * 6 + t * c.v, s), y = sy(c.y, s);
@@ -782,8 +828,10 @@ const Scene = (() => {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'source-over';
 
-    for (const o of objs) if (o.k === 'cloud' && o.z < cam.z + 1) o.z += 760;
-    objs.sort((a, b) => b.z - a.z);
+    // depth order only changes when a cloud wraps around, so sort only then
+    let wrapped = !render.sorted;
+    for (const o of objs) if (o.k === 'cloud' && o.z < cam.z + 1) { o.z += 760; wrapped = true; }
+    if (wrapped) { objs.sort((a, b) => b.z - a.z); render.sorted = true; }
     for (const o of objs) {
       if (o.k === 'card') drawCard(o, P);
       else if (o.k === 'cloud') drawCloud(o, P, t);
@@ -797,12 +845,13 @@ const Scene = (() => {
 
     ctx.fillStyle = rgb(P.dust);
     for (const q of dust) {
+      if (PERF.low && q.lowSkip) continue;
       q.y -= dt * .012 * q.s + vel * dt * q.z * .6;
       q.x += (q.x - .5) * vel * dt * q.z * 3;
       if (q.y < -.05) q.y += 1.1; if (q.y > 1.05) q.y -= 1.1;
       if (q.x < -.05 || q.x > 1.05) { q.x = .3 + R() * .4; q.y = .3 + R() * .4; }
       ctx.globalAlpha = (.2 + .3 * P.dusk) * q.z;
-      ctx.beginPath(); ctx.arc(q.x * W, q.y * H, q.r * (1 + q.z), 0, 7); ctx.fill();
+      const qr = q.r * (1 + q.z); ctx.fillRect(q.x * W - qr, q.y * H - qr, qr * 2, qr * 2);
     }
     ctx.globalAlpha = 1;
 
@@ -828,7 +877,7 @@ if (BG_VIDEO) {
 /* ---------- playhead loop (frame-rate independent smoothing) ---------- */
 const tcEl = document.getElementById('tc'), nameEl = document.getElementById('sceneName'), barEl = document.getElementById('hudBar'), hud = document.querySelector('.hud');
 const SCENES = [[0, 'Ember valley'], [.2, 'Into the canyon'], [.44, 'Beneath the arch'], [.62, 'Red hour'], [.84, 'The threshold']];
-let p = 0, vS = 0, lastMs = 0, lastName = '';
+let p = 0, vS = 0, lastMs = 0, lastName = '', idleAcc = 1;
 function frame(ms) {
   const dt = Math.min(.05, lastMs ? (ms - lastMs) / 1000 : .016); lastMs = ms;
   const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
@@ -837,17 +886,23 @@ function frame(ms) {
   p += (target - p) * (reduce ? 1 : 1 - Math.exp(-dt * 3.2));
   vS += ((p - prev) / Math.max(dt, .001) - vS) * Math.min(1, dt * 5);
 
+  const idle = Math.abs(target - p) < 2e-5 && Math.abs(vS) < 1e-3;
+  idleAcc = idle ? idleAcc + dt : 1;
   if (vid && vid.ready) {
     const want = p * (vid.duration - .05);
     if (Math.abs(vid.currentTime - want) > .03) vid.currentTime = want;
-  } else Scene.render(p, vS, ms / 1000, dt);
+  } else if (!idle || idleAcc >= 1 / 31) { Scene.render(p, vS, ms / 1000, idle ? idleAcc : dt); idleAcc = 0; }
 
-  const secs = p * 72, f = Math.floor((secs % 1) * 24);
-  tcEl.textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(Math.floor(secs % 60)).padStart(2, '0')}:${String(f).padStart(2, '0')}`;
-  barEl.style.transform = `scaleX(${p})`;
-  let nm = SCENES[0][1]; for (const [a, n] of SCENES) if (p >= a) nm = n;
-  if (nm !== lastName) { nameEl.textContent = nm; lastName = nm; }
-  hud.classList.toggle('hide', target > .97);
+  if (!idle || !frame.hud) {
+    frame.hud = true;
+    const secs = p * 72, f = Math.floor((secs % 1) * 24);
+    const tc = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(Math.floor(secs % 60)).padStart(2, '0')}:${String(f).padStart(2, '0')}`;
+    if (tc !== frame.tc) { tcEl.textContent = tc; frame.tc = tc; }
+    barEl.style.transform = `scaleX(${p.toFixed(4)})`;
+    let nm = SCENES[0][1]; for (const [a, n] of SCENES) if (p >= a) nm = n;
+    if (nm !== lastName) { nameEl.textContent = nm; lastName = nm; }
+    const hide = target > .97; if (hide !== frame.hide) { hud.classList.toggle('hide', hide); frame.hide = hide; }
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -879,7 +934,7 @@ document.querySelectorAll('[data-words]').forEach(el => {
 });
 // generic reveal
 gsap.utils.toArray('[data-reveal]').forEach(el => gsap.from(el, {
-  y: 40, opacity: 0, filter: 'blur(8px)', duration: 1.2, ease: 'power3.out',
+  y: 40, opacity: 0, duration: 1.2, ease: 'power3.out',
   scrollTrigger: { trigger: el, start: 'top 88%', toggleActions: 'play none none reverse' }
 }));
 
@@ -929,7 +984,7 @@ if (fine) document.querySelectorAll('.stat,.plan,.step').forEach(el => {
 /* ---- intro: a slit of light, then the doors part ---- */
 const heroIn = gsap.timeline({ paused: true, defaults: { ease: 'expo.out' } });
 heroIn.from('[data-intro]', { y: -24, opacity: 0, duration: 1.2, stagger: .08 })
-  .from('.h-line', { yPercent: 115, rotationX: -75, transformOrigin: '50% 100%', transformPerspective: 800, filter: 'blur(14px)', duration: 1.8, stagger: .16 }, .05)
+  .from('.h-line', { yPercent: 115, rotationX: -75, transformOrigin: '50% 100%', transformPerspective: 800, duration: 1.8, stagger: .16 }, .05)
   .from('.h-fade', { y: 40, opacity: 0, duration: 1.4, stagger: .1 }, .45);
 (() => {
   const el = document.getElementById('intro');
@@ -944,7 +999,7 @@ heroIn.from('[data-intro]', { y: -24, opacity: 0, duration: 1.2, stagger: .08 })
     .to('.intro .arch-line', { attr: { 'stroke-dashoffset': 0 }, duration: 2, ease: 'power2.inOut' }, 0)
     .to('.intro .arch-fill', { attr: { y: 14, height: 82 }, duration: 2, ease: 'power2.inOut' }, 0)
     .to('.intro-loader', { scale: 1.12, duration: .35, ease: 'power2.out' }, 2)
-    .to('.intro-loader', { opacity: 0, scale: .6, filter: 'blur(8px)', duration: .45, ease: 'power2.in' }, 2.3)
+    .to('.intro-loader', { opacity: 0, scale: .6, duration: .45, ease: 'power2.in' }, 2.3)
     .to('.intro .slit', { height: '100vh', duration: .9, ease: 'expo.inOut' }, 2.25)
     .to('.intro .slit', { width: '40vw', opacity: 0, duration: 1.4, ease: 'power2.out' }, 3)
     .to('.intro .door.l', { xPercent: -102, duration: 1.6, ease: 'expo.inOut' }, 2.9)
@@ -955,7 +1010,7 @@ heroIn.from('[data-intro]', { y: -24, opacity: 0, duration: 1.2, stagger: .08 })
 
 /* ---- hero: you fly *through* the headline ---- */
 gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } })
-  .to('.hero h1', { scale: 4.5, yPercent: 30, filter: 'blur(16px)', transformOrigin: '50% 40%', ease: 'power2.in' }, 0)
+  .to('.hero h1', { scale: 4.5, yPercent: 30, opacity: 0, force3D: true, transformOrigin: '50% 40%', ease: 'power2.in' }, 0)
   .to('.hero-bl', { x: -220, rotation: -6, ease: 'power1.in' }, 0)
   .to('.hero-br', { x: 220, rotation: 6, ease: 'power1.in' }, 0)
   .to('.hero-inner', { opacity: 0, ease: 'power1.in' }, .25);
@@ -963,27 +1018,33 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
 /* ---- marquee: speed + direction + skew follow your scroll ---- */
 (() => {
   const tr = document.querySelector('.mq-track'); tr.innerHTML += tr.innerHTML;
-  let x = 0, skew = 0;
+  let x = 0, skew = 0, on = false, w = 0;
+  new IntersectionObserver(e => { on = e[0].isIntersecting; if (on) w = tr.scrollWidth / 2; }).observe(tr);
+  addEventListener('resize', () => { w = tr.scrollWidth / 2; });
   gsap.ticker.add((time, dt) => {
-    const w = tr.scrollWidth / 2; if (!w) return;
+    if (!on || !w) return;
     x -= (45 + Math.abs(scrollVel) * .09) * scrollDir * dt / 1000;
     x = ((x % w) - w) % w;
     skew += (clampN(-scrollVel / 220, -14, 14) - skew) * .1;
-    tr.style.transform = `translate3d(${x}px,0,0) skewX(${skew}deg)`;
+    tr.style.transform = `translate3d(${x.toFixed(2)}px,0,0) skewX(${skew.toFixed(2)}deg)`;
   });
 })();
 
 /* ---- services: coverflow — cards turn to face you as they pass centre ---- */
 (() => {
   const sec = document.getElementById('services'), cards = [...sec.querySelectorAll('.card')];
-  let skew = 0;
+  let skew = 0, on = false, lastKey = '';
+  new IntersectionObserver(e => { on = e[0].isIntersecting; }).observe(sec);
+  const track = sec.querySelector('.svc-track');
   gsap.ticker.add(() => {
-    if (innerWidth < 901) return;
-    const S = sec.getBoundingClientRect(); if (S.bottom < 0 || S.top > innerHeight) return;
+    if (!on || innerWidth < 901) return;
     skew += (clampN(-scrollVel / 300, -8, 8) - skew) * .12;
+    // card centres from layout offsets + the track's own x (no per-card rect reads)
+    const tx = gsap.getProperty(track, 'x'), tl0 = track.getBoundingClientRect().left - tx;
+    const key = tx.toFixed(1) + '|' + skew.toFixed(2); if (key === lastKey) return; lastKey = key;
     cards.forEach(c => {
-      const r = c.getBoundingClientRect(), o = (r.left + r.width / 2 - innerWidth * .55) / innerWidth;
-      gsap.set(c, { rotationY: clampN(-o * 42, -40, 40), z: -Math.min(1, Math.abs(o)) * 280, skewX: skew, transformPerspective: 1400 });
+      const cxp = tl0 + tx + c.offsetLeft + c.offsetWidth / 2, o = (cxp - innerWidth * .55) / innerWidth;
+      gsap.set(c, { rotationY: clampN(-o * 42, -40, 40), z: -Math.min(1, Math.abs(o)) * 280, skewX: skew, transformPerspective: 1400, force3D: true });
     });
   });
 })();
@@ -1018,13 +1079,22 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
   const S1 = [0, .24], FLY = [.2, .28], S2 = [.27, .5], S3 = [.5, .8], S4 = [.8, 1];
   const Z_FAR = 4200, F = 620;
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const LITE = () => PERF.low;
   const drift = []; for (let i = 0; i < 90; i++) drift.push({ z0: rnd() * Z_FAR, x: (rnd() - .5) * 2, y: (rnd() - .5) * 2, b: i % 4, ph: rnd() * 6.28, late: rnd() < .12, sp: .8 + rnd() * .5 });
   const flow = []; for (let i = 0; i < 40; i++) flow.push({ off: i / 40 + rnd() * .02, b: (i * 7) % 4, jy: rnd() - .5, ph: rnd() * 6.28 });
   const dots = []; for (let i = 0; i < 700; i++) dots.push({ b: i % 4, d: rnd(), ph: rnd() * 6.28, r: rnd() });
+  // pre-rendered sprites replace shadowBlur (which is very slow on canvas)
+  const sprite = (r, stops) => { const c = document.createElement('canvas'); c.width = c.height = r * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r); stops.forEach(([o, v]) => gr.addColorStop(o, v)); g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2); return c; };
+  const GLOW = sprite(64, [[0, 'rgba(255,160,130,.55)'], [.45, 'rgba(255,140,100,.22)'], [1, 'rgba(255,120,80,0)']]);
+  const SHADOW = sprite(64, [[0, 'rgba(0,0,0,.55)'], [.6, 'rgba(0,0,0,.25)'], [1, 'rgba(0,0,0,0)']]);
+  const DOT_A = sprite(4, [[0, 'rgba(255,160,130,1)'], [.55, 'rgba(255,160,130,1)'], [1, 'rgba(255,160,130,0)']]);
+  const DOT_B = sprite(4, [[0, 'rgba(255,233,223,1)'], [.55, 'rgba(255,233,223,1)'], [1, 'rgba(255,233,223,0)']]);
+  const driftZ = drift.map(q => ({ q, z: 0 }));
+  const rowCache = new Map();
 
   let W, H, DPR, mob, cx, cy, top, SH, targets = [], cards = [], laneY = [], LX0, LX1, SCAN, IS = 40;
   function size() {
-    DPR = Math.min(window.devicePixelRatio || 1, 1.5); W = sec.clientWidth; H = innerHeight; mob = W < 900;
+    DPR = Math.min(window.devicePixelRatio || 1, PERF.low ? 1 : 1.5); W = sec.clientWidth; H = innerHeight; mob = W < 900; rowCache.clear();
     cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px';
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     const st = sec.querySelector('.eng-stats'), cp = sec.querySelector('.eng-copy');
@@ -1048,7 +1118,7 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
     for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) if (data[(y * W + x) * 4 + 3] > 140) pts.push({ x, y });
     seed = 5; targets = dots.map((_, i) => pts.length ? pts[Math.floor(rnd() * pts.length)] : { x: cx, y: cy });
   }
-  size(); addEventListener('resize', size); ScrollTrigger.addEventListener('refresh', size); document.fonts && document.fonts.ready.then(size);
+  let szT; size(); PERF.on(size); addEventListener('resize', () => { clearTimeout(szT); szT = setTimeout(size, 150); }); ScrollTrigger.addEventListener('refresh', size); document.fonts && document.fonts.ready.then(size);
 
   const col = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
   const fmt = n => n.toLocaleString('en-US');
@@ -1067,8 +1137,8 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
   function logoTile(b, x, y, s, glow) {
     const h = s / 2;
     ctx.save(); ctx.translate(x, y);
-    if (glow) { ctx.shadowColor = col(ACC, .5 * glow); ctx.shadowBlur = 20 * glow; }
-    rr(-h, -h, s, s, s * .28); ctx.fillStyle = '#fff'; ctx.fill(); ctx.shadowBlur = 0;
+    if (glow > .02) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * Math.min(1, glow); const gs = s * 2.2; ctx.drawImage(GLOW, -gs / 2, -gs / 2, gs, gs); ctx.globalAlpha = ga; }
+    rr(-h, -h, s, s, s * .28); ctx.fillStyle = '#fff'; ctx.fill();
     const L = BANDS[b].img, ls = s * .54;
     if (L) ctx.drawImage(L, -ls / 2, -ls / 2, ls, ls);
     else { ctx.fillStyle = BANDS[b].hex; ctx.font = `600 ${s * .42}px "Inter Tight",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(BANDS[b].n[0], 0, 1); }
@@ -1080,8 +1150,11 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
   function sceneDrift(p, t, a) {
     const fly = eio(clamp((p - FLY[0]) / (FLY[1] - FLY[0])));
     const travel = p * 9000 + t * 70 + fly * fly * 6000;
-    const list = drift.map(q => { let z = (q.z0 - travel * q.sp) % Z_FAR; if (z < 0) z += Z_FAR; return { q, z: z + 60 }; }).sort((m, n) => n.z - m.z);
-    for (const { q, z } of list) {
+    const lim = LITE() ? 50 : 90;
+    for (let i = 0; i < 90; i++) { const o = driftZ[i]; let z = (o.q.z0 - travel * o.q.sp) % Z_FAR; if (z < 0) z += Z_FAR; o.z = i < lim ? z + 60 : -1; }
+    driftZ.sort((m, n) => n.z - m.z);
+    for (const { q, z } of driftZ) {
+      if (z < 0) continue;
       const zz = Math.max(z, 110), wob = Math.sin(t * .6 + q.ph) * 40;
       const x = cx + (q.x * W * .9 + wob) * F / zz, y = cy + (q.y * H * .7 + wob * .5) * F / zz, s = Math.min(80, 30 * F / zz);
       const al = a * clamp((Z_FAR - z) / 700) * (zz < 300 ? clamp((zz - 110) / 190) : 1) * .9;
@@ -1105,8 +1178,10 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
     const g = ctx.createLinearGradient(0, cy + h / 2, 0, cy - h / 2);
     g.addColorStop(0, `rgba(255,122,77,${.3 * (1 - m)})`); g.addColorStop(1, 'rgba(255,220,200,0)');
     ctx.fillStyle = g; ctx.fill();
-    ctx.shadowColor = 'rgba(255,106,61,.9)'; ctx.shadowBlur = 22; archPath(x, cy, w, h);
+    archPath(x, cy, w, h);
     const len = 2 * h + w * 1.6; ctx.setLineDash([len * appear, len]);
+    ctx.strokeStyle = 'rgba(255,106,61,.16)'; ctx.lineWidth = 14; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,106,61,.3)'; ctx.lineWidth = 6; ctx.stroke();
     ctx.strokeStyle = 'rgba(255,238,230,.95)'; ctx.lineWidth = 2 - m * .6; ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
   }
@@ -1117,10 +1192,10 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
     const lp = eio(clamp((p - .27) / .05)), rp = eio(clamp((p - .45) / .045));
     const xa = SCAN + (LX1 - SCAN) * rp, xb = SCAN + (LX1 - SCAN) * lp;
     ctx.save(); ctx.globalAlpha = a;
-    if (xb > xa) laneY.forEach((y, b) => {
+    if (xb > xa) {
       const g = ctx.createLinearGradient(SCAN, 0, LX1, 0); g.addColorStop(0, 'rgba(255,200,180,.45)'); g.addColorStop(1, 'rgba(255,200,180,.12)');
-      ctx.fillStyle = g; ctx.fillRect(xa, y, xb - xa, 1);
-    });
+      ctx.fillStyle = g; laneY.forEach(y => ctx.fillRect(xa, y, xb - xa, 1));
+    }
     // glow around the reading line (the line itself is the morphed arch)
     let g = ctx.createLinearGradient(SCAN - 40, 0, SCAN + 40, 0); g.addColorStop(0, 'rgba(255,120,80,0)'); g.addColorStop(.5, `rgba(255,120,80,${.16 * m})`); g.addColorStop(1, 'rgba(255,120,80,0)');
     ctx.fillStyle = g; ctx.fillRect(SCAN - 40, laneY[0] - 50, 80, laneY[3] - laneY[0] + 100);
@@ -1135,7 +1210,7 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
       const k = eio(clamp((x - SCAN) / 120)), y = messy + (ly - messy) * k, read = x >= SCAN;
       const al = clamp((x - LX0 + 40) / 60) * clamp((LX1 - x) / 50) * clamp((p - .23) / .05);
       ctx.save(); ctx.globalAlpha = a * al; ctx.translate(x, y); ctx.rotate(read ? 0 : Math.sin(t * .8 + f.ph) * .4);
-      if (read) { ctx.shadowColor = 'rgba(255,170,130,.8)'; ctx.shadowBlur = 12; }
+      if (read) ctx.drawImage(GLOW, -s * 1.1, -s * 1.1, s * 2.2, s * 2.2);
       taskShape(f.b, s, read, read ? 'rgba(255,246,240,.96)' : 'rgba(255,215,200,.75)', t, f.ph); ctx.restore();
       if (read && x - SCAN < 170 && !mob) {          // the tag it was given
         ctx.globalAlpha = a * al * clamp((170 - (x - SCAN)) / 60) * clamp((x - SCAN) / 20);
@@ -1164,9 +1239,9 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
       const w = IS + (c.w - IS) * k, h = IS + (c.h - IS) * k, rot = (b % 2 ? 1 : -1) * .012 * (1 - k * .5) + Math.sin(t * .5 + b) * .006;
       const dis = clamp((p - S4[0]) / .05), ds = 1 - .12 * dis;
       ctx.save(); ctx.globalAlpha = a * clamp(k * 3); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(ds, ds);
-      ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18;
+      ctx.drawImage(SHADOW, -w / 2 - 40, -h / 2 - 12, w + 80, h + 76);
       rr(-w / 2, -h / 2, w, h, 18); ctx.fillStyle = 'rgba(32,10,14,.82)'; ctx.fill();
-      ctx.shadowColor = 'transparent'; ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 1; ctx.stroke();
       if (k > .6) {
         ctx.globalAlpha = a * clamp((k - .6) / .4);
         const px = -w / 2 + 16, py = -h / 2 + 16;
@@ -1182,7 +1257,8 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
           ctx.globalAlpha = a * (r === -1 ? fr : 1) * clamp((py + h - 30 - ry) / rowH);
           ctx.save(); ctx.translate(px + 9, ry + rowH / 2); taskShape(b, 13, true, 'rgba(255,240,232,.92)', t, 0); ctx.restore();
           ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.font = `400 ${mob ? 11 : 12.5}px "Inter Tight",sans-serif`; ctx.textAlign = 'left';
-          let txt = BANDS[b].rows[idx]; while (ctx.measureText(txt).width > w - 80 && txt.length > 4) txt = txt.slice(0, -2) + '…';
+          const ck = b * 100 + idx + '|' + Math.round(w); let txt = rowCache.get(ck);
+          if (txt === undefined) { txt = BANDS[b].rows[idx]; while (ctx.measureText(txt).width > w - 80 && txt.length > 4) txt = txt.slice(0, -2) + '…'; if (k >= 1) rowCache.set(ck, txt); }
           ctx.fillText(txt, px + 24, ry + rowH / 2);
           ctx.beginPath(); ctx.arc(px + w - 42, ry + rowH / 2, 6, 0, 7); ctx.fillStyle = col(ACC, .9); ctx.fill();
           ctx.strokeStyle = '#2a0b0f'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px + w - 45, ry + rowH / 2); ctx.lineTo(px + w - 43, ry + rowH / 2 + 2); ctx.lineTo(px + w - 39, ry + rowH / 2 - 2); ctx.stroke();
@@ -1198,22 +1274,23 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
 
   // ---------- scene 4: everything gathers into 312h ----------
   function sceneDone(p, t, a) {
-    const k0 = (p - S4[0]) / .12;
+    const k0 = (p - S4[0]) / .12, step = LITE() ? 2 : 1, dr = mob ? 1.6 : 2.2;
     dots.forEach((d, i) => {
+      if (i % step) return;
       const c = cards[d.b], sx = c.x + c.w * (.15 + .7 * d.r), sy = c.y + c.h * (.2 + .7 * ((d.ph / 6.28)));
       const k = eio(clamp(k0 - d.d * .6)), T = targets[i];
       const x = sx + (T.x - sx) * k + Math.sin(t + d.ph) * 1.2 * k, y = sy + (T.y - sy) * k - Math.sin(Math.PI * k) * 60 * (d.r - .5);
       const tw = .65 + .35 * Math.sin(t * 2 + d.ph);
       ctx.globalAlpha = a * clamp(k0 * 3) * (k < 1 ? .9 : tw);
-      ctx.fillStyle = k > .95 ? '#ffe9df' : col(ACC, 1);
-      ctx.beginPath(); ctx.arc(x, y, mob ? 1.4 : 1.9, 0, 7); ctx.fill();
+      ctx.drawImage(k > .95 ? DOT_B : DOT_A, x - dr, y - dr, dr * 2, dr * 2);
     });
     ctx.globalAlpha = 1;
   }
 
-  const state = { p: 0 };
+  const state = { p: 0 }; let onScreen = false;
+  new IntersectionObserver(e => { onScreen = e[0].isIntersecting; }).observe(sec);
   function render(t) {
-    const Rb = sec.getBoundingClientRect(); if (Rb.bottom < 0 || Rb.top > innerHeight) return;
+    if (!onScreen) return;
     const p = state.p;
     ctx.clearRect(0, 0, W, H);
     const doneF = eio(clamp((p - .3) / .5));
@@ -1234,8 +1311,8 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
   gsap.set(ph.slice(1), { autoAlpha: 0 });
   ph.forEach((el, i) => {
     const [a, b] = spans[i];
-    if (i) tl.fromTo(el, { autoAlpha: 0, y: 34, filter: 'blur(8px)' }, { autoAlpha: 1, y: 0, filter: 'blur(0px)', duration: .03, ease: 'power2.out' }, a);
-    if (i < ph.length - 1) tl.to(el, { autoAlpha: 0, y: -34, filter: 'blur(8px)', duration: .03, ease: 'power2.in' }, b - .03);
+    if (i) tl.fromTo(el, { autoAlpha: 0, y: 34 }, { autoAlpha: 1, y: 0, duration: .03, ease: 'power2.out' }, a);
+    if (i < ph.length - 1) tl.to(el, { autoAlpha: 0, y: -34, duration: .03, ease: 'power2.in' }, b - .03);
   });
   gsap.ticker.add(() => render(performance.now() / 1000));
 })();
@@ -1257,7 +1334,7 @@ mm.add('(max-width: 900px)', () => {
 
 // process rail + steps
 gsap.to('.rail i', { scaleY: 1, ease: 'none', scrollTrigger: { trigger: '.proc-r', start: 'top 60%', end: 'bottom 60%', scrub: true } });
-gsap.utils.toArray('[data-step]').forEach(s => gsap.from(s, { x: 120, z: -300, rotationY: -35, transformPerspective: 1000, opacity: 0, filter: 'blur(6px)', duration: 1.4, ease: 'expo.out',
+gsap.utils.toArray('[data-step]').forEach(s => gsap.from(s, { x: 120, z: -300, rotationY: -35, transformPerspective: 1000, opacity: 0, duration: 1.4, ease: 'expo.out',
   scrollTrigger: { trigger: s, start: 'top 82%', toggleActions: 'play none none reverse' } }));
 
 // counters
