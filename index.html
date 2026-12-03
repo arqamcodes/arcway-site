@@ -15,7 +15,7 @@
   --g1:#ffffff; --g2:#fff1ea; --g3:#ffc2a8;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html{background:#2a0c10;overflow-x:clip}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#2a0c10;overflow-x:clip}
 body{font-family:"Inter Tight",system-ui,sans-serif;color:var(--fg);background:#2a0c10;
   -webkit-font-smoothing:antialiased;overflow-x:hidden;overflow-x:clip;transition:color .9s ease}
 a{color:inherit;text-decoration:none}
@@ -78,14 +78,16 @@ section{position:relative;padding:0 40px}
 .hero{height:100vh;min-height:680px}
 .hero-inner{position:absolute;inset:0;padding:0 40px}
 .hero h1{position:absolute;left:0;right:0;top:22vh;text-align:center}
-.hero h1.display{font-size:clamp(40px,6.2vw,96px);line-height:1;text-wrap:balance}
-.hero .lead{position:absolute;left:0;right:0;top:calc(20vh + clamp(110px,17vw,260px));text-align:center;max-width:520px;margin:0 auto}
+.hero h1.display{font-size:clamp(40px,min(6.2vw,11vh),96px);line-height:1;text-wrap:balance}
+.hero .lead{text-align:center;max-width:520px;margin:clamp(18px,3vh,28px) auto 0;padding:0 8px}
+.hero .lead.float{position:absolute;left:0;right:0;margin-top:0}
 .hero-bl{position:absolute;left:40px;bottom:40px;max-width:340px}
 .core{display:flex;align-items:center;gap:10px;font-size:15px;margin-bottom:12px}
 .spin{width:18px;height:18px;animation:spin 6s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .hero-bl p{font-size:15px;line-height:1.5;color:var(--fg-soft);margin-bottom:26px}
-.hero-br{position:absolute;right:40px;bottom:80px;width:250px}
+.hero-bl.tight p,.hero-bl.tight .core{display:none}
+.hero-br{position:absolute;right:40px;bottom:96px;width:250px}
 .reel{height:150px;border-radius:22px;display:grid;place-items:center;overflow:hidden;position:relative;perspective:500px}
 .cube{width:46px;height:64px;transform-style:preserve-3d;animation:cube 9s linear infinite}
 .cube i{position:absolute;inset:0;background:linear-gradient(160deg,#ff8a65,#8a2230);border:1px solid rgba(255,255,255,.15)}
@@ -180,7 +182,7 @@ section{position:relative;padding:0 40px}
 /* ---------- cta ---------- */
 .cta{min-height:100vh;display:flex;align-items:flex-end;padding:0 40px 60px}
 .cta-inner{width:100%}
-.cta .display{font-size:clamp(44px,6.4vw,100px)}
+.cta .display{font-size:clamp(44px,min(6.4vw,12vh),100px)}
 .cta .display .sub{display:block;color:var(--fg-mute)}
 .cta-row{display:flex;justify-content:space-between;gap:40px;border-top:1px solid var(--line);margin-top:40px;padding-top:24px;align-items:flex-start}
 .cta-row .small{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-mute)}
@@ -190,13 +192,14 @@ footer{padding:30px 40px 40px;display:flex;justify-content:space-between;font-si
 footer div{display:flex;gap:24px}
 
 /* ---------- HUD (video timecode) ---------- */
-.hud{position:fixed;right:40px;bottom:30px;z-index:15;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
-  color:var(--fg-mute);display:flex;align-items:center;gap:14px;font-variant-numeric:tabular-nums;transition:opacity .5s}
+.hud{position:fixed;right:24px;bottom:22px;z-index:15;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--fg-mute);display:flex;align-items:center;gap:14px;font-variant-numeric:tabular-nums;transition:opacity .5s;
+  padding:9px 14px;border-radius:999px;background:rgba(22,6,9,.78);border:1px solid var(--glass-b);pointer-events:none}
 .hud .rec{width:7px;height:7px;border-radius:50%;background:#e0553a;animation:blink 1.6s infinite}
 @keyframes blink{50%{opacity:.25}}
 .hud .bar{width:90px;height:1px;background:var(--line);position:relative}
 .hud .bar i{position:absolute;inset:0;background:var(--fg);transform-origin:left;transform:scaleX(0)}
-.hud.hide{opacity:0}
+.hud.hide,.hud.off{opacity:0}
 
 
 /* ---------- the engine: busywork in, finished work out ---------- */
@@ -205,7 +208,7 @@ footer div{display:flex;gap:24px}
 .eng-copy{position:absolute;left:50%;transform:translateX(-50%);bottom:6vh;width:min(860px,calc(100% - 80px));height:230px;text-align:center;z-index:3;pointer-events:none}
 .eng-copy .ph{position:absolute;left:0;bottom:0;width:100%}
 .eng-copy::before{content:"";position:absolute;left:-200px;right:-200px;bottom:-10vh;height:calc(100% + 200px);background:radial-gradient(50% 60% at 50% 75%,rgba(14,3,6,.8),transparent 72%);z-index:-1}
-.eng-copy .ph .h2{font-size:clamp(30px,min(4.6vw,7vh),68px);margin:14px 0 14px;text-shadow:0 4px 40px rgba(20,4,8,.8)}
+.eng-copy .ph .h2{font-size:clamp(24px,min(4.6vw,6vh),64px);margin:14px 0 14px;text-shadow:0 4px 40px rgba(20,4,8,.8)}
 .eng-copy .ph p{color:var(--fg-soft);font-size:clamp(15px,1.25vw,17px);line-height:1.5;max-width:560px;margin:0 auto;text-shadow:0 2px 20px rgba(20,4,8,.9)}
 .eng-copy .ph .btn{margin-top:20px;pointer-events:auto}
 .eng-stats{position:absolute;top:104px;left:50%;transform:translateX(-50%);z-index:3;display:flex;gap:10px}
@@ -213,11 +216,21 @@ footer div{display:flex;gap:24px}
 .eng-stats small{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-mute)}
 .eng-stats b{display:block;font-weight:300;font-size:30px;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin-top:4px}
 .eng-stats .hot b{color:#ffb59a}
-@media (max-width:900px){
-  .eng-copy{width:calc(100% - 32px);bottom:5vh}
+@media (max-height:760px){
+  .eng-copy .ph .h2{margin:10px 0}
   .eng-copy .ph p{font-size:15px}
+  .eng-stats{top:92px}.eng-stats div{padding:9px 14px}.eng-stats b{font-size:24px}
+}
+@media (max-height:620px){ .eng-copy .ph p{display:none} }
+@media (max-height:760px){ .hud{display:none} }
+@media (max-width:600px){ .intro-meta{left:16px;right:16px;font-size:11px;letter-spacing:.12em}.intro-bar{left:16px;right:16px} }
+@media (max-width:900px){
+  .eng-copy{width:calc(100% - 32px);bottom:4vh}
+  .eng-copy .ph .h2{font-size:clamp(24px,min(7vw,4.6vh),34px);margin:8px 0}
+  .eng-copy .ph p{font-size:14px;line-height:1.45}
+  .eng-copy .ph .btn{margin-top:14px}
   .eng-stats{top:80px;right:16px;left:16px;transform:none;justify-content:space-between}
-  .eng-stats div{min-width:0;flex:1;padding:8px 10px}.eng-stats b{font-size:20px}
+  .eng-stats div{min-width:0;flex:1;padding:8px 10px}.eng-stats b{font-size:20px}.eng-stats small{font-size:10px;letter-spacing:.08em}
 }
 
 /* ---------- intro: the threshold opens ---------- */
@@ -272,7 +285,24 @@ footer div{display:flex;gap:24px}
   .price-head,.cta-row{flex-direction:column;align-items:flex-start}
   .step{padding:24px}
 }
-@media (max-width:520px){.stat-grid{grid-template-columns:1fr}}
+@media (max-width:520px){
+  .stat-grid{grid-template-columns:1fr}
+  .h2{font-size:clamp(28px,8.4vw,36px)}
+  .hero h1.display{font-size:clamp(34px,10.5vw,44px)}
+  .statement p{font-size:clamp(24px,7.2vw,30px)}
+  .quote blockquote{font-size:clamp(22px,6.4vw,28px)}
+  .cta .display{font-size:clamp(36px,11vw,48px)}
+  .card h3,.step h3{font-size:24px}
+  .plan .amt{font-size:42px}
+  .marquee{padding:40px 0 80px}
+  .statement{padding:16vh 16px 18vh}
+}
+/* short landscape screens (phones on their side, small laptops) */
+@media (max-height:560px) and (min-width:600px){
+  .hero{min-height:520px}
+  .hero h1{top:18vh}
+  .hero-br{display:none}
+}
 </style>
 </head>
 <body>
@@ -875,6 +905,8 @@ if (BG_VIDEO) {
 }
 
 /* ---------- playhead loop (frame-rate independent smoothing) ---------- */
+{ const hudEl = document.querySelector('.hud'), live = document.getElementById('live');
+  if (hudEl && live) new IntersectionObserver(e => hudEl.classList.toggle('off', e[0].isIntersecting), { rootMargin: '-10% 0px -10% 0px' }).observe(live); }
 const tcEl = document.getElementById('tc'), nameEl = document.getElementById('sceneName'), barEl = document.getElementById('hudBar'), hud = document.querySelector('.hud');
 const SCENES = [[0, 'Ember valley'], [.2, 'Into the canyon'], [.44, 'Beneath the arch'], [.62, 'Red hour'], [.84, 'The threshold']];
 let p = 0, vS = 0, lastMs = 0, lastName = '', idleAcc = 1;
@@ -1008,6 +1040,20 @@ heroIn.from('[data-intro]', { y: -24, opacity: 0, duration: 1.2, stagger: .08 })
     .add(() => heroIn.play(), 3.6);
 })();
 
+/* ---- hero: keep the subtitle tucked under the headline on every screen ---- */
+(() => {
+  const h = document.querySelector('.hero h1'), l = document.querySelector('.hero .lead'), bl = document.querySelector('.hero-bl');
+  if (!h || !l) return;
+  l.classList.add('float');
+  const place = () => {
+    const top = h.offsetTop + h.offsetHeight + Math.max(16, innerHeight * .025);
+    l.style.top = top + 'px';
+    // on short screens, if the subtitle would run into the bottom-left block, drop the block's paragraph
+    if (bl) { bl.classList.remove('tight'); if (top + l.offsetHeight + 16 > bl.offsetTop) bl.classList.add('tight'); }
+  };
+  place(); addEventListener('resize', place); document.fonts && document.fonts.ready.then(place);
+})();
+
 /* ---- hero: you fly *through* the headline ---- */
 gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } })
   .to('.hero h1', { scale: 4.5, yPercent: 30, opacity: 0, force3D: true, transformOrigin: '50% 40%', ease: 'power2.in' }, 0)
@@ -1092,7 +1138,7 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
   const driftZ = drift.map(q => ({ q, z: 0 }));
   const rowCache = new Map();
 
-  let W, H, DPR, mob, cx, cy, top, SH, targets = [], cards = [], laneY = [], LX0, LX1, SCAN, IS = 40;
+  let BAND = [0, 0], W, H, DPR, mob, cx, cy, top, SH, targets = [], cards = [], laneY = [], LX0, LX1, SCAN, IS = 40;
   function size() {
     DPR = Math.min(window.devicePixelRatio || 1, PERF.low ? 1 : 1.5); W = sec.clientWidth; H = innerHeight; mob = W < 900; rowCache.clear();
     cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px';
@@ -1100,7 +1146,7 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
     const st = sec.querySelector('.eng-stats'), cp = sec.querySelector('.eng-copy');
     top = st.offsetTop + st.offsetHeight + 30;
     const copyTop = H - parseFloat(getComputedStyle(cp).bottom) - Math.max(...[...cp.querySelectorAll('.ph')].map(e => e.offsetHeight));
-    SH = Math.max(160, copyTop - top - 40); cx = W / 2; cy = top + SH / 2;
+    SH = Math.max(120, copyTop - top - 30); cx = W / 2; cy = top + SH / 2; BAND = [top - 18, top + SH + 22];
     IS = mob ? 30 : 40;
     // scene 2: lanes
     const gap = Math.min(SH / 4.4, 84);
@@ -1156,8 +1202,8 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
     for (const { q, z } of driftZ) {
       if (z < 0) continue;
       const zz = Math.max(z, 110), wob = Math.sin(t * .6 + q.ph) * 40;
-      const x = cx + (q.x * W * .9 + wob) * F / zz, y = cy + (q.y * H * .7 + wob * .5) * F / zz, s = Math.min(80, 30 * F / zz);
-      const al = a * clamp((Z_FAR - z) / 700) * (zz < 300 ? clamp((zz - 110) / 190) : 1) * .9;
+      const x = cx + (q.x * W * .9 + wob) * F / zz, y = cy + (q.y * SH * .9 + wob * .5) * F / zz, s = Math.min(Math.min(80, SH * .22), 30 * F / zz);
+      const al = a * clamp((Z_FAR - z) / 700) * (zz < 300 ? clamp((zz - 110) / 190) : 1) * .9 * clamp((y - BAND[0]) / 50) * clamp((BAND[1] - y) / 50);
       if (al <= .01) continue;
       const late = q.late && Math.sin(t * 2.5 + q.ph) > .2;
       ctx.save(); ctx.globalAlpha = al; ctx.translate(x, y); ctx.rotate(Math.sin(t * .4 + q.ph) * .5);
@@ -1171,7 +1217,7 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
     const appear = clamp((p - .09) / .07), m = eio(clamp((p - MORPH[0]) / (MORPH[1] - MORPH[0])));
     const out = clamp((p - .46) / .04);
     if (appear <= 0 || out >= 1) return;
-    const w0 = Math.min(SH * .5, 200), h0 = w0 * 1.5, span = laneY[3] - laneY[0] + 140;
+    const gp = laneY[1] - laneY[0], w0 = Math.min(SH * .5, 200), h0 = Math.min(w0 * 1.5, SH * .9), span = laneY[3] - laneY[0] + gp * 1.3;
     const w = Math.max(w0 * (1 - m), .5), h = h0 + (span - h0) * m, x = cx + (SCAN - cx) * m;
     ctx.save(); ctx.globalAlpha = appear * (1 - out);
     archPath(x, cy, w, h); ctx.closePath();
@@ -1200,9 +1246,10 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
     let g = ctx.createLinearGradient(SCAN - 40, 0, SCAN + 40, 0); g.addColorStop(0, 'rgba(255,120,80,0)'); g.addColorStop(.5, `rgba(255,120,80,${.16 * m})`); g.addColorStop(1, 'rgba(255,120,80,0)');
     ctx.fillStyle = g; ctx.fillRect(SCAN - 40, laneY[0] - 50, 80, laneY[3] - laneY[0] + 100);
     ctx.globalAlpha = a * m; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '500 10px "Inter Tight",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    ctx.fillText('R E A D I N G', SCAN, laneY[0] - 74); ctx.globalAlpha = a;
+    ctx.fillText('R E A D I N G', SCAN, laneY[0] - (laneY[1] - laneY[0]) * .65 - 8); ctx.globalAlpha = a;
     // tasks: messy on the left, tagged + routed on the right
-    const span = LX1 - LX0 + 80, s = mob ? 16 : 22;
+    const span = LX1 - LX0 + 80, s = mob ? 16 : 22, lead = [null, null, null, null], best = [1e9, 1e9, 1e9, 1e9];
+    for (const f of flow) { const d = LX0 - 40 + ((t * .05 + p * 2.2 + f.off) % 1) * span - SCAN; if (d >= 0 && d < best[f.b]) { best[f.b] = d; lead[f.b] = f; } }
     for (const f of flow) {
       const u = (t * .05 + p * 2.2 + f.off) % 1, x = LX0 - 40 + u * span;
       if (x > xb || (x > SCAN && x < xa)) continue;
@@ -1212,7 +1259,7 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
       ctx.save(); ctx.globalAlpha = a * al; ctx.translate(x, y); ctx.rotate(read ? 0 : Math.sin(t * .8 + f.ph) * .4);
       if (read) ctx.drawImage(GLOW, -s * 1.1, -s * 1.1, s * 2.2, s * 2.2);
       taskShape(f.b, s, read, read ? 'rgba(255,246,240,.96)' : 'rgba(255,215,200,.75)', t, f.ph); ctx.restore();
-      if (read && x - SCAN < 170 && !mob) {          // the tag it was given
+      if (read && lead[f.b] === f && x - SCAN < 170 && !mob && laneY[1] - laneY[0] >= 46) {          // the tag it was given
         ctx.globalAlpha = a * al * clamp((170 - (x - SCAN)) / 60) * clamp((x - SCAN) / 20);
         ctx.fillStyle = col(ACC, 1); ctx.font = '400 11px ui-monospace,SFMono-Regular,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
         ctx.fillText(BANDS[f.b].tag, x + s * .7, y - s * .4); ctx.globalAlpha = a;
@@ -1293,6 +1340,7 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
     if (!onScreen) return;
     const p = state.p;
     ctx.clearRect(0, 0, W, H);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, BAND[0] - 12, W, BAND[1] - BAND[0] + 24); ctx.clip();
     const doneF = eio(clamp((p - .3) / .5));
     const a1 = 1 - clamp((p - .22) / .06), a2 = clamp((p - .2) / .04) * (1 - clamp((p - .47) / .03)), a3 = clamp((p - S3[0]) / .004) * (1 - clamp((p - S4[0]) / .05)), a4 = clamp((p - S4[0]) / .02);
     if (a1 > 0) sceneDrift(p, t, a1);
@@ -1300,6 +1348,7 @@ gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'botto
     if (a2 > 0) sceneRead(p, t, a2);
     if (a3 > 0) sceneDeliver(p, t, a3, doneF);
     if (a4 > 0) sceneDone(p, t, a4);
+    ctx.restore();
     const done = Math.round(TOTAL * doneF), wait = TOTAL - done, hrs = Math.round(312 * doneF);
     if (wait !== render.w) { render.w = wait; document.getElementById('engWait').textContent = fmt(wait);
       document.getElementById('engDone').textContent = fmt(done); document.getElementById('engHours').textContent = hrs; }
